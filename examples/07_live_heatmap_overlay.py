@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from hetmaps_cv import RealtimeHeatmap, VideoStopEventProcessor
+from hetmaps_cv.paths import DEFAULT_FLOOR_PLAN_PATH, DEFAULT_LIVE_HEATMAP_OUTPUT_DIR, DEFAULT_MODEL_PATH
 
 
 def _load_spatial_zones(calibration_path: Path):
@@ -41,9 +42,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run live overlay processing with heatmap feed")
     parser.add_argument("--video", type=str, required=True, help="Input video path")
     parser.add_argument("--calibration", type=str, required=True, help="Calibration JSON path")
-    parser.add_argument("--floor-plan", type=str, required=True, help="Floor plan image path")
-    parser.add_argument("--output", type=str, default="test_run_output_live_heatmap/", help="Output directory")
-    parser.add_argument("--model", type=str, default="models/yolov8n-pose.pt", help="YOLO pose model path")
+    parser.add_argument("--floor-plan", type=str, default=str(DEFAULT_FLOOR_PLAN_PATH), help="Floor plan image path")
+    parser.add_argument("--output", type=str, default=str(DEFAULT_LIVE_HEATMAP_OUTPUT_DIR), help="Output directory")
+    parser.add_argument("--model", type=str, default=str(DEFAULT_MODEL_PATH), help="YOLO pose model path")
     parser.add_argument("--save-video", action="store_true", help="Save annotated overlay video")
     args = parser.parse_args()
 

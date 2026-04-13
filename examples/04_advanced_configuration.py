@@ -12,6 +12,7 @@ import argparse
 import json
 from pathlib import Path
 from hetmaps_cv import VideoStopEventProcessor, HomographyMapper
+from hetmaps_cv.paths import DEFAULT_BASIC_OUTPUT_DIR, DEFAULT_MODEL_PATH
 
 
 def main():
@@ -19,8 +20,8 @@ def main():
         description="Demonstrate advanced processor configuration"
     )
     parser.add_argument("--video", type=str, required=True, help="Input video file")
-    parser.add_argument("--output", type=str, default="output/", help="Output directory")
-    parser.add_argument("--model", type=str, default="models/yolov8n-pose.pt")
+    parser.add_argument("--output", type=str, default=str(DEFAULT_BASIC_OUTPUT_DIR), help="Output directory")
+    parser.add_argument("--model", type=str, default=str(DEFAULT_MODEL_PATH))
     parser.add_argument("--calibration", type=str, help="Optional calibration file")
     
     args = parser.parse_args()

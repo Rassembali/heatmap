@@ -23,6 +23,8 @@ from collections import deque
 from scipy.spatial.distance import euclidean
 from ultralytics import YOLO
 
+from hetmaps_cv.paths import DEFAULT_MODEL_PATH
+
 
 # ────────────────────────────────────────────────────────────
 # Data classes
@@ -943,7 +945,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Retail Video Processor (Pose-based)")
     parser.add_argument("--video_path", type=str, required=True)
     parser.add_argument("--output_dir", type=str, default="output")
-    parser.add_argument("--pose_model", type=str, default="yolov8n-pose.pt")
+    parser.add_argument("--pose_model", type=str, default=str(DEFAULT_MODEL_PATH))
     args = parser.parse_args()
 
     proc = VideoStopEventProcessor(pose_model_path=args.pose_model)

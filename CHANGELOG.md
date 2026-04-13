@@ -135,7 +135,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard export functionality
 
 ---
-
-**Repository**: [https://github.com/ahmedchakroun/hetmaps-cv-core](https://github.com/ahmedchakroun/hetmaps-cv-core)  
-**Author**: Ahmed Chakroun  
-**License**: MIT

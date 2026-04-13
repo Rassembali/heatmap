@@ -12,6 +12,7 @@ import argparse
 import numpy as np
 from pathlib import Path
 from hetmaps_cv import RealtimeHeatmap
+from hetmaps_cv.paths import DEFAULT_FLOOR_PLAN_PATH, DEFAULT_LIVE_HEATMAP_OUTPUT_DIR
 import cv2
 
 
@@ -22,13 +23,13 @@ def main():
     parser.add_argument(
         "--floor-plan",
         type=str,
-        required=True,
+        default=str(DEFAULT_FLOOR_PLAN_PATH),
         help="Path to floor plan image"
     )
     parser.add_argument(
         "--output",
         type=str,
-        default="realtime_output/",
+        default=str(DEFAULT_LIVE_HEATMAP_OUTPUT_DIR),
         help="Output directory for frames"
     )
     

@@ -6,8 +6,8 @@ Thank you for your interest in contributing to Hetmaps CV Core! We welcome bug r
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/ahmedchakroun/hetmaps-cv-core.git
-cd hetmaps-cv-core
+git clone https://github.com/Visshopai/Projet_Carte_THermique.git
+cd Projet_Carte_THermique
 ```
 
 ### 2. Create Virtual Environment

@@ -13,18 +13,20 @@ You will:
 
 ## 2. Project Folder
 
-Run everything from:
+Set the project root once if you want the defaults outside the repository:
 
 ```powershell
-C:\Users\balir\OneDrive\Desktop\hetmaps-cv-core
+$env:HETMAPS_HOME = "C:\Users\user\Documents\HETMAPS"
 ```
+
+If `HETMAPS_HOME` is not set, the tools fall back to the repository root.
 
 ## 3. Required Files
 
-Make sure these files exist:
-- Video: `C:\Users\balir\OneDrive\Desktop\hetmaps-cv-core\vid1.mp4`
-- Floor plan: `C:\Users\balir\OneDrive\Desktop\hetmaps-cv-core\test_assets\floor_maps\floor_plan.png`
-- Model: `C:\Users\balir\OneDrive\Desktop\hetmaps-cv-core\models\yolov8n-pose.pt`
+Make sure these files exist under the project root:
+- Video: `vid1.mp4`
+- Floor plan: `test_assets\floor_maps\floor_plan.png`
+- Model: `models\yolov8n-pose.pt`
 
 ## 4. First-Time Setup
 
@@ -45,7 +47,7 @@ Make sure these files exist:
 Use this single command:
 
 ```powershell
-.\venv\Scripts\python.exe .\examples\07_zone_link_calibration.py --video .\vid1.mp4 --floor-plan .\test_assets\floor_maps\floor_plan.png --output .\calibrations\linked_zones.json --model .\models\yolov8n-pose.pt --overlay-output-dir .\test_run_output_live
+.\venv\Scripts\python.exe .\examples\07_zone_link_calibration.py --video .\vid1.mp4
 ```
 
 ## 6. GUI Flow (Simple)
@@ -113,7 +115,7 @@ Possible results:
 If you already have a saved calibration file and want to run overlay directly:
 
 ```powershell
-.\venv\Scripts\python.exe .\examples\08_live_overlay.py --video .\vid1.mp4 --calibration .\calibrations\linked_zones.json --model .\models\yolov8n-pose.pt --floor-plan .\test_assets\floor_maps\floor_plan.png --output-dir .\test_run_output_live
+.\venv\Scripts\python.exe .\examples\08_live_overlay.py --video .\vid1.mp4 --calibration .\calibrations\linked_zones.json
 ```
 
 ## 11. Troubleshooting
@@ -127,7 +129,7 @@ Run:
 
 ### 11.2 Model not found
 Make sure this exists:
-- `models/yolov8n-pose.pt`
+- `models/yolov8n-pose.pt` or the equivalent path under `HETMAPS_HOME`
 
 If missing, run:
 

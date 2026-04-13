@@ -20,6 +20,7 @@ import numpy as np
 
 from hetmaps_cv.calibration.homography_mapper import HomographyMapper
 from hetmaps_cv.heatmaps.realtime_heatmap import RealtimeHeatmap
+from hetmaps_cv.paths import DEFAULT_FLOOR_PLAN_PATH, DEFAULT_LIVE_OUTPUT_DIR, DEFAULT_MODEL_PATH, resolve_project_path
 from hetmaps_cv.processors.video_processor import VideoStopEventProcessor
 
 
@@ -33,9 +34,9 @@ class LiveOverlayRunner:
         self,
         video_path: str,
         calibration_path: str,
-        model_path: str,
+        model_path: str = str(DEFAULT_MODEL_PATH),
         floor_plan_path: Optional[str] = None,
-        output_dir: str = "test_run_output_live",
+        output_dir: str = str(DEFAULT_LIVE_OUTPUT_DIR),
         save_video: bool = True,
     ) -> None:
         self.video_path = Path(video_path)
@@ -70,14 +71,13 @@ class LiveOverlayRunner:
         if self.floor_plan_path and self.floor_plan_path.exists():
             return self.floor_plan_path
         stored = self.calibration.get("floor_plan_path")
-        if stored and Path(stored).exists():
-            return Path(stored)
-        candidate = Path("test_assets/floor_maps/floor_plan.png")
+        if stored:
+            candidate = resolve_project_path(stored)
+            if candidate.exists():
+                return candidate
+        candidate = DEFAULT_FLOOR_PLAN_PATH
         if candidate.exists():
             return candidate
-        fallback = Path("backend/assets/floor_plan.png")
-        if fallback.exists():
-            return fallback
         raise FileNotFoundError("Floor plan image not found")
 
     @staticmethod
@@ -203,9 +203,9 @@ class LiveOverlayRunner:
 def run_live_overlay(
     video_path: str,
     calibration_path: str,
-    model_path: str,
+    model_path: str = str(DEFAULT_MODEL_PATH),
     floor_plan_path: Optional[str] = None,
-    output_dir: str = "test_run_output_live",
+    output_dir: str = str(DEFAULT_LIVE_OUTPUT_DIR),
     save_video: bool = True,
 ) -> Path:
     runner = LiveOverlayRunner(
@@ -225,9 +225,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the live Hetmaps overlay")
     parser.add_argument("--video", required=True, help="Path to the input video")
     parser.add_argument("--calibration", required=True, help="Path to the linked-zone calibration JSON")
-    parser.add_argument("--model", default="models/yolov8n-pose.pt", help="Path to the YOLO pose model")
+    parser.add_argument("--model", default=str(DEFAULT_MODEL_PATH), help="Path to the YOLO pose model")
     parser.add_argument("--floor-plan", default=None, help="Optional floor plan image path")
-    parser.add_argument("--output-dir", default="test_run_output_live", help="Output directory")
+    parser.add_argument("--output-dir", default=str(DEFAULT_LIVE_OUTPUT_DIR), help="Output directory")
     parser.add_argument("--no-save-video", action="store_true", help="Do not write tracked_video.mp4")
     args = parser.parse_args()
 

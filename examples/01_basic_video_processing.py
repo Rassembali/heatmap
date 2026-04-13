@@ -13,6 +13,7 @@ import argparse
 import json
 from pathlib import Path
 from hetmaps_cv import VideoStopEventProcessor
+from hetmaps_cv.paths import DEFAULT_BASIC_OUTPUT_DIR, DEFAULT_MODEL_PATH
 
 
 def main():
@@ -28,13 +29,13 @@ def main():
     parser.add_argument(
         "--output",
         type=str,
-        default="output/",
+        default=str(DEFAULT_BASIC_OUTPUT_DIR),
         help="Output directory for results"
     )
     parser.add_argument(
         "--model",
         type=str,
-        default="models/yolov8n-pose.pt",
+        default=str(DEFAULT_MODEL_PATH),
         help="Path to YOLOv8 pose model"
     )
     parser.add_argument(
