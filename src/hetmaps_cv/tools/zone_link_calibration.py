@@ -33,7 +33,7 @@ import numpy as np
 from hetmaps_cv.paths import DEFAULT_CALIBRATION_PATH, DEFAULT_FLOOR_PLAN_PATH, DEFAULT_LIVE_OUTPUT_DIR, DEFAULT_MODEL_PATH
 
 try:
-    from PySide6.QtCore import QPoint, QRect, Qt
+    from PySide6.QtCore import QPoint, QRect, Qt, Signal
     from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
@@ -44,7 +44,6 @@ try:
         QPushButton,
         QScrollArea,
         QSplitter,
-        QStatusBar,
         QVBoxLayout,
         QWidget,
     )
@@ -240,26 +239,28 @@ class CalibrationCanvas(QWidget):
         event.accept()
 
 
-class ZoneLinkCalibrationWindow(QMainWindow):
+class ZoneLinkCalibrationWidget(QWidget):
+    """Widget for zone link calibration. Can be embedded in other windows."""
+    
+    # Signal emitted when finished. True if user clicked Start, False if Quit/Back.
+    finished = Signal(bool)
+
     def __init__(
         self,
         video_path: str,
-        floor_plan_path: str = str(DEFAULT_FLOOR_PLAN_PATH),
-        output_path: str = str(DEFAULT_CALIBRATION_PATH),
+        floor_plan_path: str,
+        output_path: str,
         camera_id: Optional[str] = None,
         camera_position: str = "Unknown",
-        model_path: str = str(DEFAULT_MODEL_PATH),
-        overlay_output_dir: str = str(DEFAULT_LIVE_OUTPUT_DIR),
+        parent: Optional[QWidget] = None,
     ) -> None:
-        super().__init__()
+        super().__init__(parent)
 
         self.video_path = Path(video_path)
         self.floor_plan_path = Path(floor_plan_path)
         self.output_path = Path(output_path)
         self.camera_id = camera_id or self.video_path.stem
         self.camera_position = camera_position
-        self.model_path = Path(model_path)
-        self.overlay_output_dir = Path(overlay_output_dir)
 
         if not self.video_path.exists():
             raise FileNotFoundError(f"Video not found: {self.video_path}")
@@ -274,10 +275,6 @@ class ZoneLinkCalibrationWindow(QMainWindow):
         self.linked_zones: List[LinkedZone] = []
         self.current_zone_index = 1
         self.stage = "camera"
-        self.start_overlay_requested = False
-
-        self.setWindowTitle("Hetmaps Zone Link Calibration")
-        self.resize(1400, 900)
 
         self.camera_canvas = CalibrationCanvas(
             self.camera_frame,
@@ -313,23 +310,24 @@ class ZoneLinkCalibrationWindow(QMainWindow):
         controls_layout.setContentsMargins(0, 0, 0, 0)
 
         buttons = [
+            ("Back / Quit", self.save_and_quit),
             ("Add Linked Pair", self.save_current_pair),
             ("Reset Current Pair", self.reset_current_pair),
-            ("Start", self.start_processing),
+            ("Start Calibration & Overlay", self.start_processing),
         ]
         for label, callback in buttons:
             button = QPushButton(label)
             button.clicked.connect(callback)
             controls_layout.addWidget(button)
 
-        root = QWidget()
-        layout = QVBoxLayout(root)
+        self.status_bar_label = QLabel()
+
+        layout = QVBoxLayout(self)
         layout.addWidget(controls)
         layout.addWidget(self.status_text)
         layout.addWidget(splitter, stretch=1)
-        self.setCentralWidget(root)
+        layout.addWidget(self.status_bar_label)
 
-        self.setStatusBar(QStatusBar())
         self.activate_camera_stage()
         self._update_status()
 
@@ -366,35 +364,35 @@ class ZoneLinkCalibrationWindow(QMainWindow):
             "Draw with left-click on the active canvas. Right-click removes the last point.",
             "Camera polygon auto-closes at 4 points, then floor drawing is enabled.",
             "After floor polygon closes at 4 points, click Add Linked Pair.",
-            "Click Start to save calibration and launch live overlay.",
+            "Click Start to save calibration and proceed.",
         ]
         self.status_text.setText("\n".join(lines))
-        self.statusBar().showMessage(f"Stage: {self.stage} | {self.current_zone_name}")
+        self.status_bar_label.setText(f"Stage: {self.stage} | {self.current_zone_name}")
 
     def _on_camera_polygon_closed(self) -> None:
         self.activate_floor_stage()
-        self.statusBar().showMessage("Camera polygon closed. Draw floor polygon now.")
+        self.status_bar_label.setText("Camera polygon closed. Draw floor polygon now.")
 
     def _on_floor_polygon_closed(self) -> None:
-        self.statusBar().showMessage("Floor polygon closed. Click Add Linked Pair.")
+        self.status_bar_label.setText("Floor polygon closed. Click Add Linked Pair.")
 
     def close_camera_polygon(self) -> None:
         if self.camera_canvas.close_polygon():
             self.activate_floor_stage()
         else:
-            self.statusBar().showMessage("Camera polygon needs at least 3 points before closing")
+            self.status_bar_label.setText("Camera polygon needs at least 3 points before closing")
 
     def close_floor_polygon(self) -> None:
         if self.floor_canvas.close_polygon():
             self.activate_camera_stage()
         else:
-            self.statusBar().showMessage("Floor polygon needs at least 3 points before closing")
+            self.status_bar_label.setText("Floor polygon needs at least 3 points before closing")
 
     def reset_current_pair(self) -> None:
         self.camera_canvas.reset()
         self.floor_canvas.reset()
         self.activate_camera_stage()
-        self.statusBar().showMessage("Current pair reset")
+        self.status_bar_label.setText("Current pair reset")
 
     def _can_store_current_pair(self) -> bool:
         return (
@@ -406,7 +404,7 @@ class ZoneLinkCalibrationWindow(QMainWindow):
 
     def save_current_pair(self) -> None:
         if not self._can_store_current_pair():
-            self.statusBar().showMessage("Close both polygons before saving the pair")
+            self.status_bar_label.setText("Close both polygons before saving the pair")
             return
 
         self.linked_zones.append(
@@ -422,19 +420,18 @@ class ZoneLinkCalibrationWindow(QMainWindow):
         self.floor_canvas.reset()
         self.activate_camera_stage()
         self._update_status()
-        self.statusBar().showMessage("Linked zone pair saved")
+        self.status_bar_label.setText("Linked zone pair saved")
 
     def start_processing(self) -> None:
         if self._can_store_current_pair():
             self.save_current_pair()
 
         if not self.linked_zones:
-            self.statusBar().showMessage("Add at least one linked pair before starting")
+            self.status_bar_label.setText("Add at least one linked pair before starting")
             return
 
         self.save_calibration()
-        self.start_overlay_requested = True
-        self.close()
+        self.finished.emit(True)
 
     def _build_payload(self) -> Dict:
         return {
@@ -458,12 +455,12 @@ class ZoneLinkCalibrationWindow(QMainWindow):
         with self.output_path.open("w", encoding="utf-8") as file_handle:
             json.dump(self._build_payload(), file_handle, indent=2)
         self._save_preview_images()
-        self.statusBar().showMessage(f"Saved calibration to {self.output_path}")
+        self.status_bar_label.setText(f"Saved calibration to {self.output_path}")
         return self.output_path
 
     def save_and_quit(self) -> None:
         self.save_calibration()
-        self.close()
+        self.finished.emit(False)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt callback naming
         key = event.key()
@@ -481,12 +478,42 @@ class ZoneLinkCalibrationWindow(QMainWindow):
             return
         super().keyPressEvent(event)
 
-    def closeEvent(self, event) -> None:  # noqa: N802 - Qt callback naming
-        try:
-            self.save_calibration()
-        except Exception as exc:  # pragma: no cover - safety net for GUI shutdown
-            QMessageBox.warning(self, "Save failed", str(exc))
-        event.accept()
+
+class ZoneLinkCalibrationWindow(QMainWindow):
+    """Legacy standalone window wrapper for the widget."""
+    def __init__(
+        self,
+        video_path: str,
+        floor_plan_path: str = str(DEFAULT_FLOOR_PLAN_PATH),
+        output_path: str = str(DEFAULT_CALIBRATION_PATH),
+        camera_id: Optional[str] = None,
+        camera_position: str = "Unknown",
+        model_path: str = str(DEFAULT_MODEL_PATH),
+        overlay_output_dir: str = str(DEFAULT_LIVE_OUTPUT_DIR),
+    ) -> None:
+        super().__init__()
+        self.setWindowTitle("Hetmaps Zone Link Calibration")
+        self.resize(1400, 900)
+        
+        self.widget = ZoneLinkCalibrationWidget(
+            video_path=video_path,
+            floor_plan_path=floor_plan_path,
+            output_path=output_path,
+            camera_id=camera_id,
+            camera_position=camera_position,
+            parent=self,
+        )
+        self.setCentralWidget(self.widget)
+        
+        self.model_path = model_path
+        self.overlay_output_dir = overlay_output_dir
+        
+        self.widget.finished.connect(self._on_finished)
+        self._start_overlay_requested = False
+
+    def _on_finished(self, start_overlay: bool) -> None:
+        self._start_overlay_requested = start_overlay
+        self.close()
 
     def run(self) -> Path:
         self.show()
@@ -494,20 +521,18 @@ class ZoneLinkCalibrationWindow(QMainWindow):
         if app is None:
             raise RuntimeError("QApplication is not available")
         app.exec()
-        if not self.output_path.exists():
-            self.save_calibration()
-        if self.start_overlay_requested:
+        if self._start_overlay_requested:
             from hetmaps_cv.tools.live_overlay import run_live_overlay
 
             run_live_overlay(
-                video_path=str(self.video_path),
-                calibration_path=str(self.output_path),
+                video_path=str(self.widget.video_path),
+                calibration_path=str(self.widget.output_path),
                 model_path=str(self.model_path),
-                floor_plan_path=str(self.floor_plan_path),
+                floor_plan_path=str(self.widget.floor_plan_path),
                 output_dir=str(self.overlay_output_dir),
                 save_video=True,
             )
-        return self.output_path
+        return self.widget.output_path
 
 
 # Backward-compatible alias for existing imports.

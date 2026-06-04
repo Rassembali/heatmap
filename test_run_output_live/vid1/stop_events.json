@@ -72,75 +72,21 @@
     "bbox_stability": 0.8795840542120771
   },
   {
-    "person_id": 13,
-    "start_frame": 56,
-    "end_frame": 100,
-    "duration_frames": 38,
-    "duration_seconds": 2.902314213701978,
-    "position": [
-      140,
-      100
-    ],
-    "average_position": [
-      141,
-      111
-    ],
-    "movement_variance": 7.39202959752799,
-    "tracking_confidence": 0.5573828995227814,
-    "bbox_stability": 0.9552786404500042
-  },
-  {
-    "person_id": 13,
-    "start_frame": 131,
-    "end_frame": 163,
-    "duration_frames": 30,
-    "duration_seconds": 2.2913006950278776,
-    "position": [
-      125,
-      117
-    ],
-    "average_position": [
-      143,
-      115
-    ],
-    "movement_variance": 9.929629422688182,
-    "tracking_confidence": 0.730696040391922,
-    "bbox_stability": 0.88
-  },
-  {
     "person_id": 2,
     "start_frame": 1,
-    "end_frame": 166,
-    "duration_frames": 164,
-    "duration_seconds": 12.525777132819064,
+    "end_frame": 58,
+    "duration_frames": 57,
+    "duration_seconds": 4.353471320552967,
     "position": [
-      61,
-      163
+      40,
+      181
     ],
     "average_position": [
-      44,
-      172
+      37,
+      174
     ],
-    "movement_variance": 15.116515069171045,
-    "tracking_confidence": 0.6082075536251068,
-    "bbox_stability": 0.99
-  },
-  {
-    "person_id": 20,
-    "start_frame": 82,
-    "end_frame": 166,
-    "duration_frames": 63,
-    "duration_seconds": 4.811731459558542,
-    "position": [
-      315,
-      46
-    ],
-    "average_position": [
-      325,
-      53
-    ],
-    "movement_variance": 9.460717792546117,
-    "tracking_confidence": 0.6327037274837494,
+    "movement_variance": 7.852825469676472,
+    "tracking_confidence": 0.8363523662090302,
     "bbox_stability": 0.99
   }
 ]

@@ -116,3 +116,8 @@ Thumbs.db
 # Documentation
 docs/_build/
 site/
+
+test_run_output_live/
+test_run_output_live_heatmap/
+test_run_output/
+vid1.mp4

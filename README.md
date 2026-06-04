@@ -1,158 +1,94 @@
-# Hetmaps CV Core - GUI Workflow Guide
+# Hetmaps CV Core 
 
-This guide explains the full user workflow using the GUI tools, from calibration to live overlay output.
+Hetmaps CV Core is a Retail Analytics Computer Vision Pipeline that uses YOLOv8 for person detection and pose estimation to generate real-time spatial heatmaps of customer activity. 
 
-## 1. What This Workflow Does
+This project maps 2D camera feeds to a top-down floor plan by establishing a homography perspective matrix (camera-to-floor calibration). It then tracks people over time, registers interactions with specific retail zones, and outputs rich tracking and heatmap data.
 
-You will:
-- Draw linked polygons between the camera frame and floor plan
-- Save calibration to JSON
-- Start live overlay processing from the same GUI
-- Generate tracked output video and JSON results
-- Validate output readiness with one command
+---
 
-## 2. Project Folder
+## 1. Prerequisites
 
-Set the project root once if you want the defaults outside the repository:
+Before running the project, you need Python installed (version 3.9 to 3.12 recommended).
+
+If you haven't already, install the project dependencies in your virtual environment:
 
 ```powershell
-$env:HETMAPS_HOME = "C:\Users\user\Documents\HETMAPS"
+# 1. Create and activate your virtual environment (if not already done)
+python -m venv .venv
+.\.venv\Scripts\activate
+
+# 2. Install dependencies
+python -m pip install -r requirements.txt
+
+# 3. Install the package in editable mode
+python -m pip install -e . --no-deps
 ```
 
-If `HETMAPS_HOME` is not set, the tools fall back to the repository root.
+> **Note:** If you see a pip version warning, you can ignore it or upgrade pip.
 
-## 3. Required Files
+---
 
-Make sure these files exist under the project root:
-- Video: `vid1.mp4`
-- Floor plan: `test_assets\floor_maps\floor_plan.png`
-- Model: `models\yolov8n-pose.pt`
+## 2. Launching the Unified Application
 
-## 4. First-Time Setup
+The entire application has been consolidated into a single, unified graphical interface. You no longer need to run multiple command-line scripts to calibrate zones or view live processing.
 
-### 4.1 Install dependencies
+Run the launcher using your virtual environment:
 
 ```powershell
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe launch.py
 ```
 
-### 4.2 Install project in editable mode
+---
 
-```powershell
-.\venv\Scripts\python.exe -m pip install -e .
-```
+## 3. How to Use the Application
 
-## 5. Main GUI Command (Recommended)
+When the Unified Launcher opens, you will see the **Home Screen**.
 
-Use this single command:
+### Step A: Select Your Input Files
+Use the **Browse …** buttons to locate the necessary files:
+1. **Video File:** Select a video to process (e.g., `vid1.mp4`).
+2. **Floor Plan:** Select the top-down map of your retail space (e.g., `test_assets\floor_maps\floor_plan.png`).
+3. **YOLO Model:** Select the YOLO pose model (e.g., `models\yolov8n-pose.pt`).
+4. **Calibration JSON:** Specify where to save the zone mapping file, or select an existing one to load it (e.g., `calibrations\linked_zones.json`).
 
-```powershell
-.\venv\Scripts\python.exe .\examples\07_zone_link_calibration.py --video .\vid1.mp4
-```
+### Step B: Calibrate Camera Zones (If needed)
+If you do not have an existing calibration file for your video, click **🎯 Open Calibration GUI**. 
 
-## 6. GUI Flow (Simple)
+1. **Draw Camera Zone:** Left-click on the camera frame to draw 4 points outlining a product zone (e.g., a display table). The polygon will auto-close on the 4th click.
+2. **Draw Floor Zone:** Left-click on the floor plan image to draw 4 matching points representing that exact same physical area from a top-down perspective.
+3. Click **Add Linked Pair** to link them.
+4. Repeat this for as many zones as you want. 
+5. When finished, click **Start Calibration & Overlay**. This will save the configuration to your Calibration JSON and instantly begin live processing.
 
-The GUI has 3 actions:
-- `Add Linked Pair`
-- `Reset Current Pair`
-- `Start`
+*(If you make a mistake while drawing, right-click to undo a point, or click "Reset Current Pair").*
 
-Drawing flow per zone:
-1. Draw 4 points on the camera image
-2. Polygon auto-closes at point 4
-3. Draw 4 points on the floor map
-4. Polygon auto-closes at point 4
-5. Click `Add Linked Pair`
-6. Repeat for as many zones as needed
-7. Click `Start`
+### Step C: Run Live Overlay
+If you already have a saved Calibration JSON for your video, you can skip calibration entirely and just click **▶ Run Live Overlay** from the Home Screen.
 
-What `Start` does:
-- Saves calibration to `calibrations/linked_zones.json`
-- Launches live overlay processing immediately
+The application will seamlessly transition to the **Live Video Player**, where you will see:
+- **Left Panel:** The original camera feed overlaid with YOLO bounding boxes, wrist trackers, and drawn zones.
+- **Right Panel:** The live, real-time top-down heatmap being generated on your floor plan.
 
-## 7. What You Should See During Live Processing
+Click **Stop & Go Back** at any time to cleanly halt the video processing.
 
-Live windows:
-- Camera overlay view with boxes, IDs, wrists, zones, and HUD
-- Real-time heatmap window
+---
 
-Stop behavior:
-- Press `q` in live windows to stop processing cleanly
+## 4. Generated Outputs
 
-## 8. Generated Outputs
+Whenever you stop a Live Overlay run, the system saves analytics data in the `test_run_output_live/` folder under a subdirectory named after your video (e.g., `test_run_output_live/vid1/`).
 
-### 8.1 Calibration outputs
-- `calibrations/linked_zones.json`
-- `calibrations/camera_zones_preview.png`
-- `calibrations/floor_plan_with_roi.png`
+You will find:
+- `tracked_video.mp4`: A recording of the left-panel camera overlay.
+- `detections.json`: Raw YOLO bounding box and pose coordinates for every frame.
+- `tracking_data.json`: Trajectories and paths of tracked individuals.
+- `stop_events.json`: Logs of when a person stood still within a registered zone.
+- `interaction_events.json`: Processed logs of specific product interactions.
+- `heatmap_data.json`: A summary matrix of spatial density for the heatmap.
 
-### 8.2 Run outputs
-Inside `test_run_output_live/<video_name>/`:
-- `tracked_video.mp4`
-- `detections.json`
-- `tracking_data.json`
-- `stop_events.json`
-- `interaction_events.json`
-- `heatmap_data.json`
+---
 
-For `vid1.mp4`, tracked video path is typically:
-- `test_run_output_live/vid1/tracked_video.mp4`
+## 5. Troubleshooting
 
-## 9. Validate Run Quality
-
-Run:
-
-```powershell
-.\venv\Scripts\python.exe .\examples\06_validate_run_output.py --run-dir .\test_run_output_live\vid1
-```
-
-Possible results:
-- `READY`: key metrics are non-zero
-- `NOT READY`: one or more key metrics are zero
-
-## 10. Optional: Run Live Overlay Separately
-
-If you already have a saved calibration file and want to run overlay directly:
-
-```powershell
-.\venv\Scripts\python.exe .\examples\08_live_overlay.py --video .\vid1.mp4 --calibration .\calibrations\linked_zones.json
-```
-
-## 11. Troubleshooting
-
-### 11.1 GUI does not open
-Run:
-
-```powershell
-.\venv\Scripts\python.exe -m pip install "PySide6>=6.8.0,<7.0.0"
-```
-
-### 11.2 Model not found
-Make sure this exists:
-- `models/yolov8n-pose.pt` or the equivalent path under `HETMAPS_HOME`
-
-If missing, run:
-
-```powershell
-.\venv\Scripts\python.exe -c "from ultralytics import YOLO; YOLO('yolov8n-pose.pt')"
-```
-
-Then move/copy it to `models/yolov8n-pose.pt` if needed.
-
-### 11.3 Output runs but metrics are zero
-This is usually input/calibration quality, not a crash.
-Try:
-- Longer video
-- Clear person visibility
-- Better polygon alignment between camera and floor
-- Multiple linked zones covering active areas
-
-## 12. Quick Start Checklist
-
-1. Install requirements
-2. Install editable package
-3. Launch GUI calibration command
-4. Draw and add linked pairs
-5. Click `Start`
-6. Confirm `tracked_video.mp4` exists
-7. Run validator on output folder
+- **GUI Doesn't Open:** Ensure `PySide6` is installed correctly via `pip install PySide6`.
+- **"Video not found" Error:** Double-check the absolute paths you selected using the "Browse" buttons.
+- **ModuleNotFoundError: No module named 'hetmaps_cv':** You forgot to run `pip install -e .` from within the root directory.

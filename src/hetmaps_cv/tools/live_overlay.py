@@ -2,16 +2,16 @@
 """
 Live overlay runner for the Hetmaps CV Core pipeline.
 
-This opens a live processing view similar to the old interface:
-- camera frame with zones, boxes, wrists, and HUD
-- real-time floor heatmap window
-- optional annotated video recording
+This module now provides a QThread worker (`LiveOverlayWorker`) to run the 
+video processing loop asynchronously, emitting frames via Qt signals so they 
+can be embedded in a PyQt/PySide6 GUI without blocking.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -23,13 +23,32 @@ from hetmaps_cv.heatmaps.realtime_heatmap import RealtimeHeatmap
 from hetmaps_cv.paths import DEFAULT_FLOOR_PLAN_PATH, DEFAULT_LIVE_OUTPUT_DIR, DEFAULT_MODEL_PATH, resolve_project_path
 from hetmaps_cv.processors.video_processor import VideoStopEventProcessor
 
+try:
+    from PySide6.QtCore import QThread, Signal
+except ImportError as exc:
+    raise ImportError("PySide6 is required. Install it with: python -m pip install PySide6") from exc
+
 
 def _load_json(path: Path) -> Dict:
     with path.open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
-class LiveOverlayRunner:
+class LiveOverlayWorker(QThread):
+    """
+    Background worker thread for processing video frames.
+    Emits the processed camera frame and heatmap view to the GUI.
+    """
+    
+    # Emits (camera_frame_bgr, heatmap_frame_bgr)
+    frames_ready = Signal(np.ndarray, np.ndarray)
+    
+    # Emits the output directory when finished processing
+    finished_processing = Signal(Path)
+    
+    # Emits error messages if any
+    error_occurred = Signal(str)
+
     def __init__(
         self,
         video_path: str,
@@ -38,13 +57,16 @@ class LiveOverlayRunner:
         floor_plan_path: Optional[str] = None,
         output_dir: str = str(DEFAULT_LIVE_OUTPUT_DIR),
         save_video: bool = True,
+        parent=None,
     ) -> None:
+        super().__init__(parent)
         self.video_path = Path(video_path)
         self.calibration_path = Path(calibration_path)
         self.model_path = Path(model_path)
         self.floor_plan_path = Path(floor_plan_path) if floor_plan_path else None
         self.output_dir = Path(output_dir)
         self.save_video = save_video
+        self._is_running = True
 
         if not self.video_path.exists():
             raise FileNotFoundError(f"Video not found: {self.video_path}")
@@ -66,6 +88,9 @@ class LiveOverlayRunner:
             realtime_heatmap=self.realtime_heatmap,
             headless=True,
         )
+
+    def stop(self) -> None:
+        self._is_running = False
 
     def _resolve_floor_plan_path(self) -> Path:
         if self.floor_plan_path and self.floor_plan_path.exists():
@@ -103,7 +128,13 @@ class LiveOverlayRunner:
                 return None
         return None
 
-    def run(self) -> Path:
+    def run(self) -> None:
+        try:
+            self._process_video()
+        except Exception as e:
+            self.error_occurred.emit(str(e))
+
+    def _process_video(self) -> None:
         cap = cv2.VideoCapture(str(self.video_path))
         if not cap.isOpened():
             raise IOError(f"Cannot open video: {self.video_path}")
@@ -134,14 +165,11 @@ class LiveOverlayRunner:
 
         detections_by_frame: Dict[str, Dict] = {}
         frame_number = 0
-        live_window = "Live Overlay"
-        heatmap_window = "Real-time Heatmap"
-
-        cv2.namedWindow(live_window, cv2.WINDOW_NORMAL)
-        cv2.namedWindow(heatmap_window, cv2.WINDOW_NORMAL)
+        target_frame_time = 1.0 / self.processor.video_fps
 
         try:
-            while True:
+            while self._is_running:
+                start_time = time.time()
                 ok, frame = cap.read()
                 if not ok:
                     break
@@ -166,19 +194,21 @@ class LiveOverlayRunner:
                             "is_stopped": bool(tracker.is_stopped),
                         }
 
-                cv2.imshow(live_window, display)
-                cv2.imshow(heatmap_window, heatmap_view)
-
-                if cv2.waitKey(1) & 0xFF == ord("q"):
-                    break
+                # Emit frames to the GUI
+                self.frames_ready.emit(display, heatmap_view)
 
                 frame_number += 1
+                
+                # Maintain roughly the correct playback speed
+                elapsed = time.time() - start_time
+                sleep_time = target_frame_time - elapsed
+                if sleep_time > 0:
+                    time.sleep(sleep_time)
 
         finally:
             cap.release()
             if writer is not None:
                 writer.release()
-            cv2.destroyAllWindows()
 
         for tracker in self.processor.person_trackers.values():
             if tracker.is_stopped:
@@ -197,7 +227,55 @@ class LiveOverlayRunner:
         self.processor.save_interaction_events(str(interactions_path))
         self.processor.save_heatmap_data(str(heatmap_path))
 
-        return run_dir
+        self.finished_processing.emit(run_dir)
+
+
+class LiveOverlayRunner:
+    """Legacy runner that opens cv2.imshow windows (for command line use)."""
+    def __init__(self, *args, **kwargs):
+        self.worker = LiveOverlayWorker(*args, **kwargs)
+        
+    def run(self) -> Path:
+        import cv2
+        
+        live_window = "Live Overlay"
+        heatmap_window = "Real-time Heatmap"
+
+        cv2.namedWindow(live_window, cv2.WINDOW_NORMAL)
+        cv2.namedWindow(heatmap_window, cv2.WINDOW_NORMAL)
+        
+        run_dir_out = None
+        
+        def on_frames(display, heatmap_view):
+            cv2.imshow(live_window, display)
+            cv2.imshow(heatmap_window, heatmap_view)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                self.worker.stop()
+                
+        def on_finished(out_dir):
+            nonlocal run_dir_out
+            run_dir_out = out_dir
+            
+        self.worker.frames_ready.connect(on_frames)
+        self.worker.finished_processing.connect(on_finished)
+        
+        self.worker.start()
+        
+        # Block until thread is done, pumping events
+        try:
+            from PySide6.QtWidgets import QApplication
+            app = QApplication.instance()
+            if not app:
+                import sys
+                app = QApplication(sys.argv)
+                
+            while self.worker.isRunning():
+                app.processEvents()
+                time.sleep(0.01)
+        finally:
+            cv2.destroyAllWindows()
+            
+        return run_dir_out
 
 
 def run_live_overlay(
